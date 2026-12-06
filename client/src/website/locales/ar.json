@@ -332,7 +332,8 @@
     "addFeature": "إضافة",
     "removeFeature": "إزالة الميزة",
     "preparingImages": "جاري تجهيز الصور...",
-    "backToSite": "رجوع لتصفّح الموقع"
+    "backToSite": "رجوع لتصفّح الموقع",
+    "photosSkipped": "طلبك وصل ✓ — بس {{count}} صورة ما انرفعت. ابعتها لنا على واتساب من الزر تحت."
   },
   "whatsapp": {
     "label": "تواصل معنا",

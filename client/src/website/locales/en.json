@@ -328,7 +328,8 @@
     "addFeature": "Add",
     "removeFeature": "Remove feature",
     "preparingImages": "Preparing photos...",
-    "backToSite": "Back to browsing the site"
+    "backToSite": "Back to browsing the site",
+    "photosSkipped": "Your request was received ✓ — but {{count}} photo(s) didn't upload. Please send them on WhatsApp using the button below."
   },
   "whatsapp": {
     "label": "Contact us",

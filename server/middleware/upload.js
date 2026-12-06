@@ -109,9 +109,13 @@ const prepareImage = async (file) => {
   );
 };
 
-const compressImages = async (req, res, next) => {
+// lenient = false (العقارات بالداشبورد): أي صورة بتفشل → الطلب كله بيرجع خطأ، واللي انرفع بينحذف.
+// lenient = true (فورم "اعرض عقارك" العام): الصورة اللي بتفشل بتنتخطّى والباقي بيكمّل —
+//   طلب المالك (اسمه ورقمه) أهم من صورة خربانة، والعدد بينحط بـ req.skippedImages.
+const makeCompressImages = ({ lenient }) => async (req, res, next) => {
   configureCloudinary();
   req.compressedImages = [];
+  req.skippedImages = 0;
 
   const files = req.files || [];
   if (files.length === 0) return next();
@@ -121,29 +125,34 @@ const compressImages = async (req, res, next) => {
   let nextIndex = 0;
 
   const worker = async () => {
-    while (!failed && nextIndex < files.length) {
+    while ((lenient || !failed) && nextIndex < files.length) {
       const i = nextIndex++;
       try {
         const buffer = await prepareImage(files[i]);
         urls[i] = (await uploadToCloudinary(buffer)).secure_url;
       } catch (error) {
         failed = failed || error;
+        // التفاصيل باللوغ بس (بدون مفاتيح)
+        console.error(`compressImages: image ${i + 1}/${files.length} failed:`, error?.message || error);
       }
     }
   };
 
   await Promise.all(Array.from({ length: Math.min(UPLOAD_CONCURRENCY, files.length) }, worker));
 
-  if (failed) {
-    // التفاصيل باللوغ بس (بدون مفاتيح) — للمستخدم رسالة عامة
-    console.error("compressImages Error:", failed?.message || failed);
-    deleteCloudinaryImages(urls.filter(Boolean));
+  const uploaded = urls.filter(Boolean);
+  if (failed && !lenient) {
+    deleteCloudinaryImages(uploaded);
     return res.status(500).json({ error: "فشلت عملية معالجة الصور — جرّب صور أقل أو أصغر" });
   }
 
-  req.compressedImages = urls;
+  req.compressedImages = uploaded;
+  req.skippedImages = files.length - uploaded.length;
   next();
 };
+
+const compressImages = makeCompressImages({ lenient: false });
+const compressImagesLenient = makeCompressImages({ lenient: true });
 
 // ── حذف الصور من Cloudinary ─────────────────────────────────
 // رابط Cloudinary بالصيغة: https://res.cloudinary.com/<cloud>/image/upload/[تحويلات/]v123/real-state/<id>.webp
@@ -199,4 +208,4 @@ const deleteCloudinaryImages = async (urls) => {
   }
 };
 
-module.exports = { upload, uploadRequestImages, compressImages, deleteCloudinaryImages, getCloudinaryPublicId };
+module.exports = { upload, uploadRequestImages, compressImages, compressImagesLenient, deleteCloudinaryImages, getCloudinaryPublicId };

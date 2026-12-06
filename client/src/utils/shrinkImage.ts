@@ -57,24 +57,72 @@ export const shrinkImage = async (file: File): Promise<File> => {
 export interface PreparedImages {
   files: File[]   // جاهزة للمعاينة والرفع (بالذاكرة، ومصغّرة إذا أمكن)
   failed: number  // صور ما قدرنا نقراها أبداً — انتخطّت
+  diag: string    // سطر تشخيص قصير (بينبعت للسيرفر وبينكتب باللوغ) — لنعرف السبب إذا تكررت المشكلة
+}
+
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+// 3 طرق لقراءة الملف — بعض الموبايلات/المتصفحات بتفشل بوحدة وبتنجح بالتانية
+const readers: { name: string; read: (f: File) => Promise<ArrayBuffer> }[] = [
+  { name: "arrayBuffer", read: f => f.arrayBuffer() },
+  {
+    name: "FileReader",
+    read: f => new Promise<ArrayBuffer>((resolve, reject) => {
+      const r = new FileReader()
+      r.onload = () => resolve(r.result as ArrayBuffer)
+      r.onerror = () => reject(r.error ?? new Error("FileReader error"))
+      r.readAsArrayBuffer(f)
+    }),
+  },
+  {
+    name: "objectURL",
+    read: async f => {
+      const url = URL.createObjectURL(f)
+      try { return await (await fetch(url)).arrayBuffer() } finally { URL.revokeObjectURL(url) }
+    },
+  },
+]
+
+// بيجرّب الطرق التلاتة، وإذا فشلوا كلهن بيستنى شوي وبيعيد مرة (الملف ممكن يكون لسا عم ينزل من السحابة)
+const readToMemory = async (file: File): Promise<{ bytes: ArrayBuffer; via: string } | { error: string }> => {
+  let lastError = "unknown"
+  for (let attempt = 0; attempt < 2; attempt++) {
+    for (const reader of readers) {
+      try {
+        const bytes = await reader.read(file)
+        if (bytes.byteLength > 0) return { bytes, via: reader.name }
+        lastError = "empty"
+      } catch (e) {
+        lastError = (e as Error)?.name || "error"
+      }
+    }
+    await wait(500)
+  }
+  return { error: lastError }
 }
 
 // صورة ورا صورة (مش كلهن سوا) — عشان ذاكرة الموبايل.
 // ⚠️ لازم تنادى **قبل** تصفير input.value، وتصفّره بعد ما ترجع.
 export const prepareImages = async (picked: File[]): Promise<PreparedImages> => {
   const files: File[] = []
-  let failed = 0
+  const errors: string[] = []
+  const via = new Set<string>()
+  let shrunk = 0
+
   for (const original of picked) {
-    let inMemory: File
-    try {
-      const bytes = await original.arrayBuffer()
-      if (bytes.byteLength === 0) throw new Error("empty file")
-      inMemory = new File([bytes], original.name, { type: original.type || "image/jpeg" })
-    } catch {
-      failed++
+    const result = await readToMemory(original)
+    if ("error" in result) {
+      errors.push(result.error)
       continue
     }
-    files.push(await shrinkImage(inMemory))
+    via.add(result.via)
+    const inMemory = new File([result.bytes], original.name || "photo.jpg", { type: original.type || "image/jpeg" })
+    const out = await shrinkImage(inMemory)
+    if (out !== inMemory) shrunk++
+    files.push(out)
   }
-  return { files, failed }
+
+  const types = [...new Set(picked.map(f => (f.type || "none").replace("image/", "")))].join("+")
+  const diag = `picked=${picked.length} ok=${files.length} failed=${errors.length} shrunk=${shrunk} via=${[...via].join("+") || "-"} types=${types} errs=${[...new Set(errors)].join("+") || "-"}`
+  return { files, failed: errors.length, diag }
 }

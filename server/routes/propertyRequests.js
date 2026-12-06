@@ -7,7 +7,7 @@ const router = express.Router();
 const mongoose = require("mongoose");
 const PropertyRequest = require("../models/PropertyRequest");
 const Property = require("../models/Property");
-const { upload, uploadRequestImages, compressImages, deleteCloudinaryImages } = require("../middleware/upload");
+const { upload, uploadRequestImages, compressImages, compressImagesLenient, deleteCloudinaryImages } = require("../middleware/upload");
 const { protect, staffOnly, sanitizeBody, requestLimiter } = require("../middleware");
 const { CITIES, CATEGORIES } = require("../constants/property");
 const { parseListingPrices, parseFurnished, findEn, toNum, toArr, toLatinDigits, CITY_ERROR_MSG, CATEGORY_ERROR_MSG, buildNewPropertyData } = require("../utils/propertyFields");
@@ -106,13 +106,23 @@ router.post(
     req.requestData = checked.data;
     next();
   },
-  compressImages,
+  // lenient: صورة خربانة ما بتوقّع الطلب — بتنتخطّى ومنقول للمالك كم وحدة ما انرفعت
+  compressImagesLenient,
   async (req, res) => {
     discardUploadsOnError(req, res);
     try {
+      // تشخيص من المتصفح (كم صورة انختارت/انقرت/فشلت وليش) — باللوغ بس، لنعرف السبب إذا تكررت مشاكل الصور
+      const diag = String(req.body.photoDiag ?? "").replace(/[^\w =:,.|+-]/g, "").slice(0, 300);
+      const sent = (req.files || []).length;
+      if (diag || req.skippedImages)
+        console.log(`PropertyRequest photos: received=${sent} saved=${(req.compressedImages || []).length} skipped=${req.skippedImages || 0} | client: ${diag || "-"} | ua: ${String(req.headers["user-agent"] || "").slice(0, 120)}`);
+
       await PropertyRequest.create({ ...req.requestData, images: req.compressedImages || [] });
-      // رسالة نجاح بس — بدون بيانات الطلب
-      res.status(201).json({ message: "تم استلام طلبك — فريقنا بيتواصل معك قريباً" });
+      // رسالة نجاح بس — بدون بيانات الطلب. skippedImages = صور وصلت للسيرفر بس ما قدر يعالجها
+      res.status(201).json({
+        message: "تم استلام طلبك — فريقنا بيتواصل معك قريباً",
+        skippedImages: req.skippedImages || 0,
+      });
     } catch (error) {
       console.error("PropertyRequest POST Error:", error);
       if (error.name === "ValidationError")

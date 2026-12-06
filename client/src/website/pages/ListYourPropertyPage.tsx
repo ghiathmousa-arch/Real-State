@@ -71,6 +71,12 @@ const ListYourPropertyPage = () => {
   const [submitError, setSubmitError] = useState("");
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
+  // صور وصلت للسيرفر بس ما قدر يعالجها (الطلب نفسه انحفظ) — منبّه المالك يبعتها واتساب
+  const [skippedImages, setSkippedImages] = useState(0);
+  // سطر تشخيص عن قراءة الصور — بينبعت مع الطلب وبينكتب بلوغ السيرفر
+  const [photoDiag, setPhotoDiag] = useState("");
+  // صور ما انقرت أبداً بالمتصفح (انتخطّت قبل الإرسال)
+  const [unreadImages, setUnreadImages] = useState(0);
 
   const set = (field: keyof typeof EMPTY, value: string) => {
     setForm(prev => ({ ...prev, [field]: value }));
@@ -91,7 +97,9 @@ const ListYourPropertyPage = () => {
     // ⚠️ منقرا الصور للذاكرة ومنصغّرها **قبل** ما نصفّر الـ input — على أندرويد الصور بتصير
     // غير قابلة للقراءة بعد التصفير (كانت تطلع المعاينات مكسورة والرفع يفشل)
     setPreparingImages(true);
-    const { files: selected, failed } = await prepareImages(picked);
+    const { files: selected, failed, diag } = await prepareImages(picked);
+    setPhotoDiag(prev => (prev ? `${prev} | ${diag}` : diag).slice(-280));
+    setUnreadImages(prev => prev + failed);
     setPreparingImages(false);
     input.value = "";
     const tooBig = selected.find(f => f.size > MAX_IMAGE_MB * 1024 * 1024);
@@ -146,11 +154,13 @@ const ListYourPropertyPage = () => {
     if (form.type === "rent") RENT_PERIODS.forEach(p => data.append(RENT_FIELD[p], form[RENT_FIELD[p]]));
     else data.append("price", form.price);
     data.append("features", features.join(","));
+    data.append("photoDiag", photoDiag);
     files.forEach(f => data.append("images", f));
 
     setSending(true);
     try {
-      await api.post("/property-requests", data);
+      const res = await api.post("/property-requests", data);
+      setSkippedImages(Number(res.data?.skippedImages) || 0);
       setDone(true);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
@@ -176,6 +186,12 @@ const ListYourPropertyPage = () => {
           <MdCheckCircle className="mx-auto text-green-500" size={88} />
           <h1 className="text-3xl font-extrabold text-gray-800 dark:text-white mt-4">{t("listProperty.successTitle")}</h1>
           <p className="text-lg text-gray-500 dark:text-gray-400 mt-3">{t("listProperty.successText")}</p>
+          {/* الطلب انحفظ، بس في صور ما انرفعت — المالك بيبعتها واتساب */}
+          {skippedImages + unreadImages > 0 && (
+            <p className="mt-4 text-base font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3">
+              {t("listProperty.photosSkipped", { count: skippedImages + unreadImages })}
+            </p>
+          )}
           <a href={whatsappLink} target="_blank" rel="noopener noreferrer"
             className="mt-8 inline-flex items-center justify-center gap-3 w-full py-4 rounded-2xl bg-green-500 hover:bg-green-600 text-white text-xl font-bold shadow-lg transition">
             <img src="/img/whatsapp.svg" width={28} height={28} alt="" />
