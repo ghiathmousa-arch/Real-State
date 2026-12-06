@@ -215,6 +215,25 @@ router.post("/:id/reject", protect, adminOnly, async (req, res) => {
   }
 });
 
+// ── DELETE /:id ───────────────────────────────────────────
+// حذف الطلب نهائياً (أدمن) — لتنضيف الطلبات المزعجة/التجريبية/القديمة، بأي حالة كان.
+// صوره بتنحذف من Cloudinary **إلا إذا الطلب محوّل**: وقتها الصور صارت تابعة للعقار المنشور وما بتنلمس.
+router.delete("/:id", protect, adminOnly, async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id))
+      return res.status(400).json({ error: "ID غير صالح" });
+
+    const request = await PropertyRequest.findByIdAndDelete(req.params.id);
+    if (!request) return res.status(404).json({ error: "الطلب غير موجود" });
+
+    res.json({ message: "تم حذف الطلب" });
+    if (request.status !== "converted") deleteCloudinaryImages(request.images || []);
+  } catch (error) {
+    console.error("PropertyRequest DELETE Error:", error);
+    res.status(500).json({ error: SERVER_ERROR });
+  }
+});
+
 // ── POST /:id/convert ─────────────────────────────────────
 // بيستقبل بيانات فورم الإضافة النهائية (بعد تعديل الأدمن) + keepRequestImages (JSON array لصور الطلب
 // اللي لازم تنتقل للعقار) + أي صور جديدة، وبيعمل Property حقيقي بنفس منطق POST /api/properties.

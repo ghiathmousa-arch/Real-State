@@ -4,8 +4,9 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { MdHomeWork, MdPhone, MdClose, MdSwapHoriz, MdChevronLeft, MdChevronRight, MdVisibility } from "react-icons/md"
+import { MdHomeWork, MdPhone, MdClose, MdSwapHoriz, MdChevronLeft, MdChevronRight, MdVisibility, MdDelete } from "react-icons/md"
 import Header from "../components/Header/Header"
+import DeleteConfirmModal from "../components/DeleteConfirmModal/DeleteConfirmModal"
 import { api, getApiError } from "../../utils/api"
 import { getImgSrc, formatPrice, formatRentPrices } from "../../utils/format"
 import { toLatinDigits } from "../../utils/digits"
@@ -170,6 +171,22 @@ const RequestCard = ({ request, onChanged }: { request: any; onChanged: () => vo
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [showDetails, setShowDetails] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
+  // حذف نهائي للطلب (بأي حالة) — للطلبات المزعجة أو التجريبية
+  const remove = async () => {
+    setConfirmDelete(false)
+    setBusy(true)
+    setError("")
+    try {
+      await api.delete(`/property-requests/${request._id}`)
+      onChanged()
+    } catch (err) {
+      setError(getApiError(err, "تعذّر حذف الطلب"))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const cover = getImgSrc(request.images || [])
   const isNew = request.status === "new"
@@ -255,6 +272,20 @@ const RequestCard = ({ request, onChanged }: { request: any; onChanged: () => vo
         )}
 
         {error && <p className="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">{error}</p>}
+
+        <button disabled={busy} onClick={() => setConfirmDelete(true)}
+          className="self-start text-xs font-black text-gray-400 hover:text-red-600 flex items-center gap-1 disabled:opacity-50">
+          <MdDelete size={16} /> حذف الطلب نهائياً
+        </button>
+        <DeleteConfirmModal
+          isOpen={confirmDelete}
+          onClose={() => setConfirmDelete(false)}
+          onConfirm={remove}
+          title={`${request.category} — ${request.city}`}
+          message={request.status === "converted"
+            ? "الطلب رح ينحذف من القائمة نهائياً. العقار المنشور وصوره ما بيتأثروا."
+            : "الطلب وصوره رح ينحذفوا نهائياً، مع بيانات المالك."}
+        />
 
         {isNew && (rejecting ? (
           <div className="flex flex-col gap-2 mt-auto">
