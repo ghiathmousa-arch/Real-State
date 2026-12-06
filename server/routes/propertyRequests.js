@@ -1,5 +1,6 @@
 // راوتات "اعرض عقارك" — /api/property-requests
-// POST / عام (زائر بيعرض عقاره). الباقي للأدمن والسب أدمن (staffOnly): القائمة، العدد، الرفض، والتحويل لعقار.
+// POST / عام (زائر بيعرض عقاره). الباقي **للأدمن بس** (adminOnly): القائمة، العدد، الرفض، والتحويل لعقار —
+// الطلبات فيها أسماء وأرقام المالكين، فالسب أدمن ما بيوصلها.
 // اسم ورقم المالك بيضلوا بالطلب بس — ما بيروحوا على Property أبداً.
 
 const express = require("express");
@@ -8,7 +9,7 @@ const mongoose = require("mongoose");
 const PropertyRequest = require("../models/PropertyRequest");
 const Property = require("../models/Property");
 const { upload, uploadRequestImages, compressImages, compressImagesLenient, deleteCloudinaryImages } = require("../middleware/upload");
-const { protect, staffOnly, sanitizeBody, requestLimiter } = require("../middleware");
+const { protect, adminOnly, sanitizeBody, requestLimiter } = require("../middleware");
 const { CITIES, CATEGORIES } = require("../constants/property");
 const { parseListingPrices, parseFurnished, findEn, toNum, toArr, toLatinDigits, CITY_ERROR_MSG, CATEGORY_ERROR_MSG, buildNewPropertyData } = require("../utils/propertyFields");
 const { invalidatePropertiesCache } = require("./properties");
@@ -135,7 +136,7 @@ router.post(
 // ── GET / (أدمن وسب أدمن) ─────────────────────────────────
 // ?status=new|converted|rejected — الأحدث أول
 const STATUSES = ["new", "converted", "rejected"];
-router.get("/", protect, staffOnly, async (req, res) => {
+router.get("/", protect, adminOnly, async (req, res) => {
   try {
     const { status } = req.query;
     if (status !== undefined && !STATUSES.includes(status))
@@ -150,7 +151,7 @@ router.get("/", protect, staffOnly, async (req, res) => {
 });
 
 // ── GET /count — عدد الطلبات الجديدة (للـ badge) ───────────
-router.get("/count", protect, staffOnly, async (req, res) => {
+router.get("/count", protect, adminOnly, async (req, res) => {
   try {
     const count = await PropertyRequest.countDocuments({ status: "new" });
     res.json({ count });
@@ -161,7 +162,7 @@ router.get("/count", protect, staffOnly, async (req, res) => {
 });
 
 // ── GET /:id — طلب واحد (صفحة التحويل بالداشبورد بتجيبه بعد أي refresh) ──
-router.get("/:id", protect, staffOnly, async (req, res) => {
+router.get("/:id", protect, adminOnly, async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id))
       return res.status(400).json({ error: "ID غير صالح" });
@@ -194,7 +195,7 @@ const findNewRequest = async (req, res) => {
 
 // ── POST /:id/reject ──────────────────────────────────────
 // رفض الطلب + سبب اختياري، وصوره بتنحذف من Cloudinary
-router.post("/:id/reject", protect, staffOnly, async (req, res) => {
+router.post("/:id/reject", protect, adminOnly, async (req, res) => {
   try {
     const request = await findNewRequest(req, res);
     if (!request) return;
@@ -218,7 +219,7 @@ router.post("/:id/reject", protect, staffOnly, async (req, res) => {
 // بيستقبل بيانات فورم الإضافة النهائية (بعد تعديل الأدمن) + keepRequestImages (JSON array لصور الطلب
 // اللي لازم تنتقل للعقار) + أي صور جديدة، وبيعمل Property حقيقي بنفس منطق POST /api/properties.
 // createdBy = اللي حوّله. صور الطلب اللي ما انحطت بالعقار بتنحذف من Cloudinary.
-router.post("/:id/convert", protect, staffOnly, upload.any(), sanitizeBody, compressImages, async (req, res) => {
+router.post("/:id/convert", protect, adminOnly, upload.any(), sanitizeBody, compressImages, async (req, res) => {
   discardUploadsOnError(req, res);
   try {
     const request = await findNewRequest(req, res);

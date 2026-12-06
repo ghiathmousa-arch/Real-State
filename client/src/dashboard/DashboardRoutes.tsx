@@ -27,13 +27,13 @@ const DashboardRoutes = () => {
           <Route path="/" element={<Dashboard />} />
           <Route path="/properties" element={<Properties />} />
           <Route path="properties/add" element={<AddProperty />} />
-          {/* طلبات "اعرض عقارك" — أدمن وسب أدمن */}
-          <Route path="requests" element={<Requests />} />
-          <Route path="requests/:id/convert" element={<ConvertRequest />} />
 
           {/* للأدمن بس */}
           <Route element={<AdminRoute />}>
             <Route path="/messages" element={<Messages />} />
+            {/* طلبات "اعرض عقارك" — فيها أسماء وأرقام المالكين، للأدمن بس */}
+            <Route path="requests" element={<Requests />} />
+            <Route path="requests/:id/convert" element={<ConvertRequest />} />
             <Route path="/pending-changes" element={<PendingChanges />} />
             <Route path="/users" element={<Users />} />
           </Route>

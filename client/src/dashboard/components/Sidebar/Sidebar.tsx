@@ -13,14 +13,15 @@ const Sidebar = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
   const [showLogoutPopup, setShowLogoutPopup] = useState(false)
   // عدد طلبات التعديل المعلّقة (للأدمن) — بيتحدّث مع كل تنقّل بالداشبورد
   const [pendingCount, setPendingCount] = useState(0)
-  // عدد طلبات "اعرض عقارك" الجديدة (أدمن وسب أدمن)
+  // عدد طلبات "اعرض عقارك" الجديدة (للأدمن بس)
   const [requestsCount, setRequestsCount] = useState(0)
 
   useEffect(() => {
+    if (!isAdmin) return
     api.get("/property-requests/count")
       .then(res => setRequestsCount(res.data?.count ?? 0))
       .catch(() => setRequestsCount(0))
-  }, [location.pathname])
+  }, [isAdmin, location.pathname])
 
   useEffect(() => {
     if (!isAdmin) return
@@ -29,12 +30,12 @@ const Sidebar = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
       .catch(() => setPendingCount(0))
   }, [isAdmin, location.pathname])
 
-  // السب أدمن بيشوف: الرئيسية، العقارات، طلبات العرض، إضافة عقار. الأدمن كمان: الرسائل، بانتظار الموافقة، المستخدمين
+  // السب أدمن بيشوف: الرئيسية، العقارات، إضافة عقار. الأدمن كمان: طلبات العرض، الرسائل، بانتظار الموافقة، المستخدمين
   const links = [
     { label: "لوحة التحكم", path: "/dashboard", icon: <MdDashboard /> },
     { label: "العقارات", path: "/dashboard/properties", icon: <MdOutlineBusiness /> },
-    { label: "طلبات العرض", path: "/dashboard/requests", icon: <MdInbox />, badge: requestsCount },
     ...(isAdmin ? [
+      { label: "طلبات العرض", path: "/dashboard/requests", icon: <MdInbox />, badge: requestsCount },
       { label: "الرسائل", path: "/dashboard/messages", icon: <MdEmail /> },
       { label: "بانتظار الموافقة", path: "/dashboard/pending-changes", icon: <MdPendingActions />, badge: pendingCount },
       { label: "المستخدمين", path: "/dashboard/users", icon: <MdPeople /> },
@@ -64,7 +65,7 @@ const Sidebar = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
 
       <aside className={`
         fixed inset-y-0 right-0 z-[101] w-64 bg-white border-l border-gray-200 flex flex-col justify-between py-8 px-6 transition-transform duration-300
-        lg:static lg:translate-x-0 ${isOpen ? "translate-x-0" : "translate-x-full"}
+        overflow-y-auto lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0 ${isOpen ? "translate-x-0" : "translate-x-full"}
       `}>
 
         <div className="flex flex-col">
@@ -72,10 +73,26 @@ const Sidebar = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
             <MdClose size={28} />
           </button>
 
-          <div className="mb-10 text-right">
+          <div className="mb-6 text-right">
             <h1 className="text-lg font-bold text-[#004e80]">إدارة عقارات سوريا</h1>
             <p className="text-xs text-gray-400 font-medium">لوحة الإدارة</p>
           </div>
+
+          {/* "إضافة عقار" فوق كل الروابط — أول شي بيشوفه اللي بيضيف، والسايدبار ثابت فما بيختفي مع النزول */}
+          <NavLink
+            to="/dashboard/properties/add"
+            onClick={onClose}
+            className={({ isActive }) =>
+              `mb-6 flex items-center justify-center gap-2 px-4 py-4 rounded-2xl text-base font-black shadow-lg transition-all duration-200 active:scale-95
+              ${isActive
+                ? "bg-[#003557] text-white ring-2 ring-[#004e80] ring-offset-2"
+                : "bg-[#004e80] text-white hover:bg-[#003d6b]"
+              }`
+            }
+          >
+            <span className="text-2xl"><IoMdAdd /></span>
+            <span>إضافة عقار</span>
+          </NavLink>
 
           <nav className="flex flex-col gap-2">
             {links.map((link: { label: string; path: string; icon: React.ReactNode; badge?: number }) => (
@@ -105,22 +122,7 @@ const Sidebar = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
           </nav>
         </div>
 
-        <div className="flex flex-col gap-3">
-          <NavLink
-            to="/dashboard/properties/add"
-            onClick={onClose}
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 active:scale-95
-              ${isActive
-                ? "bg-[#003557] text-white ring-2 ring-[#004e80] ring-offset-2"
-                : "bg-[#004e80] text-white hover:bg-[#003d6b]"
-              }`
-            }
-          >
-            <span className="text-xl"><IoMdAdd /></span>
-            <span>إضافة عقار</span>
-          </NavLink>
-
+        <div className="flex flex-col gap-3 mt-6">
           <button
             onClick={() => setShowLogoutPopup(true)}
             className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 active:bg-red-100 active:scale-95 transition-all duration-200"
