@@ -9,7 +9,7 @@ import { useCurrentUser } from '../../hooks/useCurrentUser'
 import RentPriceFields, { EMPTY_RENT_INPUTS, RENT_FIELDS, rentInputsFrom, type RentInputs } from '../RentPriceFields/RentPriceFields'
 import { buildPropertyFormData } from '../../../utils/buildPropertyFormData'
 import { cdn } from '../../../utils/format'
-import { shrinkImages } from '../../../utils/shrinkImage'
+import { prepareImages } from '../../../utils/shrinkImage'
 import { api, API_BASE, getApiError } from '../../../utils/api'
 import {
   usePropertyOptions,
@@ -131,14 +131,17 @@ const EditPropertyModal = ({ isOpen, onClose, property, onSuccess }: Props) => {
   // الصور الجديدة بتنضاف فوق الموجودة (مش بدالها) — والمجموع ما بيتجاوز MAX_IMAGES
   // الصور بتتصغّر بالمتصفح قبل الرفع — أسرع وما بتتعّب السيرفر
   const handleImages = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const picked = Array.from(e.target.files || [])
-    e.target.value = "" // عشان نقدر نختار نفس الملف مرة تانية بعد حذفه
+    const input = e.target
+    const picked = Array.from(input.files || [])
 
     if (totalImages + picked.length > MAX_IMAGES) {
+      input.value = ""
       setImageError(`الحد الأقصى ${MAX_IMAGES} صورة — عندك ${totalImages} واخترت ${picked.length}`)
       return
     }
-    const selected = await shrinkImages(picked)
+    // منقرا للذاكرة ومنصغّر **قبل** تصفير الـ input (أندرويد بيخسر الصور بعد التصفير)
+    const { files: selected, failed } = await prepareImages(picked)
+    input.value = "" // عشان نقدر نختار نفس الملف مرة تانية بعد حذفه
 
     const tooBig = selected.find(f => f.size > MAX_IMAGE_MB * 1024 * 1024)
     if (tooBig) {
@@ -146,7 +149,7 @@ const EditPropertyModal = ({ isOpen, onClose, property, onSuccess }: Props) => {
       return
     }
 
-    setImageError("")
+    setImageError(failed ? `تعذّر قراءة ${failed} صورة — جرّب تختارها من جديد` : "")
     setNewFiles(prev => [...prev, ...selected])
     setNewPreviews(prev => [...prev, ...selected.map(f => URL.createObjectURL(f))])
   }

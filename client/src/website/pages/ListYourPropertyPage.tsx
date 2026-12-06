@@ -14,7 +14,7 @@ import { RENT_PERIODS } from "../../utils/format";
 import { api } from "../../utils/api";
 import axios from "axios";
 import { digitsOnly } from "../../utils/digits";
-import { shrinkImages } from "../../utils/shrinkImage";
+import { prepareImages } from "../../utils/shrinkImage";
 
 const MAX_IMAGES = 12; // نفس حد صور العقار
 const MAX_IMAGE_MB = 7;
@@ -79,23 +79,27 @@ const ListYourPropertyPage = () => {
   // الأرقام العربية (٠-٩) بتتحوّل قبل الفلترة — وإلا بتنمسح بصمت
   const numeric = digitsOnly;
 
-  // الصور بتتصغّر بالمتصفح قبل الرفع (shrinkImages) — أسرع على الموبايل وما بتتعّب السيرفر
+  // الصور بتتصغّر بالمتصفح قبل الرفع (prepareImages) — أسرع على الموبايل وما بتتعّب السيرفر
   const addImages = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const picked = Array.from(e.target.files || []);
-    e.target.value = "";
+    const input = e.target;
+    const picked = Array.from(input.files || []);
     if (files.length + picked.length > MAX_IMAGES) {
+      input.value = "";
       setErrors(prev => ({ ...prev, images: t("listProperty.errors.tooManyImages", { max: MAX_IMAGES }) }));
       return;
     }
+    // ⚠️ منقرا الصور للذاكرة ومنصغّرها **قبل** ما نصفّر الـ input — على أندرويد الصور بتصير
+    // غير قابلة للقراءة بعد التصفير (كانت تطلع المعاينات مكسورة والرفع يفشل)
     setPreparingImages(true);
-    const selected = await shrinkImages(picked);
+    const { files: selected, failed } = await prepareImages(picked);
     setPreparingImages(false);
+    input.value = "";
     const tooBig = selected.find(f => f.size > MAX_IMAGE_MB * 1024 * 1024);
     if (tooBig) {
       setErrors(prev => ({ ...prev, images: t("listProperty.errors.imageTooBig", { name: tooBig.name, mb: MAX_IMAGE_MB }) }));
       return;
     }
-    setErrors(prev => ({ ...prev, images: undefined }));
+    setErrors(prev => ({ ...prev, images: failed ? t("listProperty.errors.unreadableImages", { count: failed }) : undefined }));
     setFiles(prev => [...prev, ...selected]);
     setPreviews(prev => [...prev, ...selected.map(f => URL.createObjectURL(f))]);
   };

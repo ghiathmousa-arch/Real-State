@@ -322,7 +322,8 @@
       "tooManyImages": "Maximum {{max}} photos",
       "imageTooBig": "\"{{name}}\" is larger than {{mb}} MB",
       "generic": "Couldn't send the request, please check the details",
-      "network": "Connection failed, check your internet and try again"
+      "network": "Connection failed, check your internet and try again",
+      "unreadableImages": "Couldn't read {{count}} photo(s) — please pick them again"
     },
     "addFeature": "Add",
     "removeFeature": "Remove feature",
